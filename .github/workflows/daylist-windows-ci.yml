@@ -1,0 +1,30 @@
+name: Daylist Windows candidate checks
+on:
+  push:
+    branches: [windows-native-candidate]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native desktop application
+        shell: pwsh
+        run: dotnet build windows/Daylist.csproj --configuration Release
+      - name: Isolated local data self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD/windows/bin/Release/net48/Daylist.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
+      - name: Check installer tool availability
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup is not installed on this runner." }
+          & $iscc windows/Daylist.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed." }
+      - name: Record exact build fingerprints
+        shell: pwsh
+        run: Get-FileHash windows/bin/Release/net48/Daylist.exe, windows/dist/Daylist-Setup-2.1.0-x64.exe -Algorithm SHA256
+      # The CI job deliberately does not publish an unreviewed installation binary.
