@@ -139,7 +139,9 @@ namespace Daylist {
   public static void SelfTest() {
    var dir=Path.Combine(Path.GetTempPath(),"Daylist-test-"+Guid.NewGuid().ToString("N"));
    try {
-    var s=new Store(dir); var p=new Project{title="Project",category="Tech"}; s.Put(p);
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir,"tasks.json"),"{\"tasks\":[{\"id\":\"legacy\",\"title\":\"Legacy draft\",\"category\":\"Personal\",\"mode\":\"draft\"}],\"projects\":[],\"revision\":5}");
+    var s=new Store(dir); if(s.Data.tasks.Count!=1||!s.Data.records.ContainsKey("t:legacy"))throw new Exception("migration"); s.Delete(s.Data.tasks[0]); var p=new Project{title="Project",category="Tech"}; s.Put(p);
     var t=new Item{title="Yesterday",category="Tech",date=DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"),project=p.id}; s.Put(t);
     var reopened=new Store(dir); if(reopened.Data.tasks.Count!=1||reopened.Data.projects.Count!=1)throw new Exception("reopen");
     t=reopened.Clone(reopened.Data.tasks[0]); t.done=true;t.doneDate=Today;reopened.Put(t); if(!reopened.Data.tasks[0].done)throw new Exception("completion");

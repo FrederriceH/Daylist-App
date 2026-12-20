@@ -28,7 +28,7 @@ namespace Daylist {
    AddBtn.Click+=(s,e)=>Add();ProjectAddBtn.Click+=(s,e)=>Add();BackBtn.Click+=(s,e)=>{projectId="";EndEdit();Render();};
    TaskInput.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){Add();e.Handled=true;}};
    CancelEdit.Click+=(s,e)=>{EndEdit();Render();}; SaveEdit.Click+=(s,e)=>Save(); DeleteEdit.Click+=(s,e)=>{if(editing!=null && MessageBox.Show(this,"Delete this task permanently?","Daylist",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes)Run(()=>{store.Delete(editing);EndEdit();});};
-   Deactivated+=(s,e)=>{if(editing==null && !TaskInput.IsKeyboardFocusWithin && view!="Sync")Collapse();};
+   Deactivated+=(s,e)=>{if(editing==null)Collapse();};
    Closing+=(s,e)=>{if(!close){e.Cancel=true;Hide();}};
    tray=new Forms.NotifyIcon{Icon=System.Drawing.SystemIcons.Application,Text="Daylist",Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
    tray.ContextMenuStrip.Items.Add("Show Daylist",null,(s,e)=>ShowWidget());tray.ContextMenuStrip.Items.Add("Hide Daylist",null,(s,e)=>Hide());tray.ContextMenuStrip.Items.Add("Exit Daylist",null,(s,e)=>{close=true;timer.Stop();tray.Visible=false;tray.Dispose();Application.Current.Shutdown();});tray.DoubleClick+=(s,e)=>ShowWidget();

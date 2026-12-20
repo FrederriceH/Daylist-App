@@ -1,5 +1,6 @@
 name: Daylist Windows candidate checks
 on:
+  workflow_dispatch:
   push:
     branches: [windows-native-candidate]
 permissions:
