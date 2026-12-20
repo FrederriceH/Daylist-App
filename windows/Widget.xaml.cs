@@ -31,7 +31,7 @@ namespace Daylist {
    Deactivated+=(s,e)=>{if(editing==null)Collapse();};
    Closing+=(s,e)=>{if(!close){e.Cancel=true;Hide();}};
    tray=new Forms.NotifyIcon{Icon=System.Drawing.SystemIcons.Application,Text="Daylist",Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
-   tray.ContextMenuStrip.Items.Add("Show Daylist",null,(s,e)=>ShowWidget());tray.ContextMenuStrip.Items.Add("Hide Daylist",null,(s,e)=>Hide());tray.ContextMenuStrip.Items.Add("Exit Daylist",null,(s,e)=>{close=true;timer.Stop();tray.Visible=false;tray.Dispose();Application.Current.Shutdown();});tray.DoubleClick+=(s,e)=>ShowWidget();
+   tray.ContextMenuStrip.Items.Add("Show Daylist",null,(s,e)=>ShowWidget());tray.ContextMenuStrip.Items.Add("Hide Daylist",null,(s,e)=>Hide());var pin=new Forms.ToolStripMenuItem("Always on top"){CheckOnClick=true,Checked=Topmost};pin.CheckedChanged+=(s,e)=>{Topmost=pin.Checked;};tray.ContextMenuStrip.Items.Add(pin);tray.ContextMenuStrip.Items.Add("Exit Daylist",null,(s,e)=>{close=true;timer.Stop();tray.Visible=false;tray.Dispose();Application.Current.Shutdown();});tray.DoubleClick+=(s,e)=>ShowWidget();
    timer.Tick+=async(s,e)=>await Refresh();Loaded+=async(s,e)=>{Render();timer.Start();await Refresh();};
   }
   public void ShowWidget(){Show();WindowState=WindowState.Normal;Activate();Render();}
