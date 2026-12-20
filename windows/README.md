@@ -3,8 +3,8 @@ This is a native WPF desktop application targeting the Windows .NET Framework 4.
 
 Build on Windows with the .NET Framework 4.8 developer pack and a current Visual Studio/MSBuild installation:
 ```
-dotnet build Daylist.csproj --configuration Release
+msbuild Daylist.csproj -restore -p:Configuration=Release
 ```
 The application accepts `--self-test` for a local isolated persistence test. The Inno Setup project is a conventional per-user installer definition, with a visible sign-in startup choice and standard uninstall. It retains the existing Data folder. It needs Inno Setup 6.3 or later.
 
-**Do not use a release from this source until a normal Windows build, functional testing, and security scan have been performed.** No code signing certificate is configured. If any scanner issues a warning, do not override it. Do not restore the 2.0.1 binaries from quarantine. This is not a Microsoft-reviewed replacement.
+**Use only builds that have passed the Windows build, installer smoke test, and active antivirus checks.** No code signing certificate is configured. If any scanner issues a warning, do not override it. Do not restore the 2.0.1 binaries from quarantine. This is not a Microsoft-reviewed replacement.

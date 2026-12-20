@@ -33,4 +33,52 @@ jobs:
       - name: Record exact build fingerprints
         shell: pwsh
         run: Get-FileHash windows/bin/Release/net48/Daylist.exe, windows/dist/Daylist-Setup-2.1.0-x64.exe -Algorithm SHA256
-      # The CI job deliberately does not publish an unreviewed installation binary.
+      - name: Verify active antivirus and scan both build outputs
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $state = Get-MpComputerStatus
+          if (-not $state.AntivirusEnabled -or -not $state.RealTimeProtectionEnabled) {
+            throw "Active Defender verification is unavailable on this runner. No installer will be published."
+          }
+          Update-MpSignature
+          $state = Get-MpComputerStatus
+          if ((New-TimeSpan -Start $state.AntivirusSignatureLastUpdated -End (Get-Date)).TotalDays -gt 2) { throw "Defender signatures are not current." }
+          $files = @((Resolve-Path 'windows/bin/Release/net48/Daylist.exe').Path, (Resolve-Path 'windows/dist/Daylist-Setup-2.1.0-x64.exe').Path)
+          $hashes = @($files | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash })
+          foreach ($file in $files) { Start-MpScan -ScanType CustomScan -ScanPath $file }
+          $detections = @(Get-MpThreatDetection | Where-Object { ($_.Resources -join ' ') -match 'Daylist' })
+          if ($detections.Count -gt 0) { throw "Defender reported a Daylist detection. No installer will be published." }
+          for ($i=0; $i -lt $files.Count; $i++) {
+            if (-not (Test-Path -LiteralPath $files[$i]) -or (Get-FileHash -LiteralPath $files[$i]).Hash -ne $hashes[$i]) { throw "Build output changed during scan." }
+          }
+          Write-Host "Active Defender scan completed. Signature version: $($state.AntivirusSignatureVersion)"
+      - name: Install and uninstall smoke test in disposable runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Resolve-Path 'windows/dist/Daylist-Setup-2.1.0-x64.exe').Path
+          $result = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=startup' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Install failed: $($result.ExitCode)" }
+          $appDir = Join-Path $env:LOCALAPPDATA 'Daylist/Application'
+          $installed = Join-Path $appDir 'Daylist.exe'
+          if ((Get-FileHash $installed).Hash -ne (Get-FileHash windows/bin/Release/net48/Daylist.exe).Hash) { throw "Installed file mismatch" }
+          $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Daylist.lnk'
+          if (-not (Test-Path $startup)) { throw "Sign-in shortcut absent" }
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+          if ($link.TargetPath -ne $installed) { throw "Sign-in link incorrect" }
+          $p = Start-Process -FilePath $installed -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installed app did not pass self-test" }
+          $data = Join-Path $env:LOCALAPPDATA 'Daylist/Data'
+          New-Item -ItemType Directory -Path $data -Force | Out-Null
+          $marker = Join-Path $data 'test-marker.txt'
+          Set-Content -LiteralPath $marker -Value 'retain on uninstall'
+          $u = Start-Process -FilePath (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($u.ExitCode -ne 0 -or (Test-Path $installed) -or (Test-Path $startup) -or -not (Test-Path $marker)) { throw "Uninstall smoke test failed" }
+      - name: Publish candidate only after verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: Daylist-Setup-2.1.0-x64
+          path: windows/dist/Daylist-Setup-2.1.0-x64.exe
+          if-no-files-found: error
+          retention-days: 7
